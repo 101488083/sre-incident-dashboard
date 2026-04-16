@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SRE Incident Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c0f;
+    --surface: #111418;
+    --surface2: #181c22;
+    --border: #1f2530;
+    --border2: #2a3040;
+    --text: #c8d0dc;
+    --text-dim: #5a6578;
+    --text-bright: #e8edf5;
+    --sev1: #ff3b3b;
+    --sev1-bg: #1a0808;
+    --sev2: #ff8c00;
+    --sev2-bg: #1a1000;
+    --sev3: #ffd700;
+    --sev3-bg: #141200;
+    --ok: #00e5a0;
+    --ok-bg: #001a12;
+    --blue: #4d9fff;
+    --blue-bg: #081525;
+    --accent: #00e5a0;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    height: 52px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .clock {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .btn {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    padding: 6px 14px;
+    border-radius: 3px;
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    letter-spacing: 0.05em;
+    transition: all 0.15s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-accent { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+  .btn-accent:hover { background: #00c484; color: #000; }
+  .btn-danger { border-color: var(--sev1); color: var(--sev1); }
+  .btn-danger:hover { background: var(--sev1-bg); }
+
+  /* ── Layout ── */
+  .layout {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    height: calc(100vh - 52px);
+  }
+
+  /* ── Sidebar ── */
+  aside {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 16px 0;
+    overflow-y: auto;
+  }
+
+  .nav-section {
+    padding: 0 16px;
+    margin-bottom: 24px;
+  }
+
+  .nav-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-dim);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text);
+    transition: all 0.1s;
+    margin-bottom: 2px;
+  }
+
+  .nav-item:hover, .nav-item.active {
+    background: var(--surface2);
+    color: var(--text-bright);
+  }
+
+  .nav-item.active { color: var(--accent); }
+
+  .nav-badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 10px;
+    font-weight: 600;
+  }
+
+  .badge-red { background: var(--sev1-bg); color: var(--sev1); border: 1px solid #3a0808; }
+  .badge-orange { background: var(--sev2-bg); color: var(--sev2); border: 1px solid #3a2200; }
+  .badge-green { background: var(--ok-bg); color: var(--ok); border: 1px solid #003322; }
+  .badge-blue { background: var(--blue-bg); color: var(--blue); border: 1px solid #0a2540; }
+  .badge-dim { background: var(--surface2); color: var(--text-dim); border: 1px solid var(--border); }
+
+  /* ── Main content ── */
+  main {
+    overflow-y: auto;
+    padding: 24px;
+    background: var(--bg);
+  }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+
+  .tab {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 10px 20px;
+    cursor: pointer;
+    color: var(--text-dim);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    letter-spacing: 0.04em;
+    transition: all 0.15s;
+  }
+
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* ── Metric cards ── */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .metric-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .metric-card.sev1::before { background: var(--sev1); }
+  .metric-card.sev2::before { background: var(--sev2); }
+  .metric-card.ok::before { background: var(--ok); }
+  .metric-card.blue::before { background: var(--blue); }
+
+  .metric-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .metric-value {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--text-bright);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .metric-unit {
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .metric-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 6px;
+  }
+
+  /* ── Incident table ── */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .section-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-dim);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  th {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-align: left;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: middle;
+  }
+
+  tr:hover td { background: var(--surface); cursor: pointer; }
+
+  .sev-badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 2px;
+    letter-spacing: 0.05em;
+  }
+
+  .sev-SEV1 { background: var(--sev1-bg); color: var(--sev1); border: 1px solid #400; }
+  .sev-SEV2 { background: var(--sev2-bg); color: var(--sev2); border: 1px solid #420; }
+  .sev-SEV3 { background: var(--sev3-bg); color: var(--sev3); border: 1px solid #330; }
+
+  .status-badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 2px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .status-dot { width: 5px; height: 5px; border-radius: 50%; }
+  .status-open .status-dot { background: var(--sev1); animation: pulse 1.5s infinite; }
+  .status-investigating .status-dot { background: var(--sev2); animation: pulse 2s infinite; }
+  .status-resolved .status-dot { background: var(--ok); }
+
+  .status-open { color: var(--sev1); background: var(--sev1-bg); border: 1px solid #400; }
+  .status-investigating { color: var(--sev2); background: var(--sev2-bg); border: 1px solid #420; }
+  .status-resolved { color: var(--ok); background: var(--ok-bg); border: 1px solid #034; }
+
+  .mono { font-family: var(--mono); }
+  .dim { color: var(--text-dim); }
+
+  /* ── Panel ── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    margin-bottom: 16px;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .panel-body { padding: 16px; }
+
+  /* ── Alert rules ── */
+  .rule-row {
+    display: grid;
+    grid-template-columns: 180px 1fr 80px 60px;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+  }
+
+  .rule-row:last-child { border-bottom: none; }
+
+  .rule-name {
+    font-family: var(--mono);
+    font-weight: 600;
+    color: var(--text-bright);
+    font-size: 12px;
+  }
+
+  .rule-expr {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--blue);
+    background: var(--blue-bg);
+    padding: 4px 8px;
+    border-radius: 3px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ── Modal ── */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-backdrop.open { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 6px;
+    width: 700px;
+    max-width: 95vw;
+    max-height: 85vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .modal-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .modal-title {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-bright);
+  }
+
+  .modal-close {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-size: 18px;
+    cursor: pointer;
+    padding: 0 4px;
+  }
+  .modal-close:hover { color: var(--text); }
+
+  .modal-body {
+    padding: 20px;
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  .runbook-content {
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--text);
+    white-space: pre-wrap;
+  }
+
+  .runbook-content h1, .runbook-content h2, .runbook-content h3 {
+    font-family: var(--sans);
+    color: var(--text-bright);
+    margin: 16px 0 8px;
+  }
+
+  .runbook-content h1 { font-size: 16px; color: var(--accent); }
+  .runbook-content h2 { font-size: 14px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+
+  .runbook-content code, .runbook-content pre {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 2px 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--blue);
+  }
+
+  .runbook-content pre {
+    padding: 12px;
+    margin: 8px 0;
+    overflow-x: auto;
+    display: block;
+  }
+
+  /* ── Form ── */
+  .form-grid { display: grid; gap: 12px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+
+  input, select, textarea {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 3px;
+    color: var(--text-bright);
+    font-family: var(--sans);
+    font-size: 13px;
+    padding: 8px 10px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  select option { background: var(--surface2); }
+  textarea { resize: vertical; min-height: 80px; }
+
+  /* ── Budget bar ── */
+  .budget-bar-wrap {
+    margin-top: 8px;
+    height: 4px;
+    background: var(--surface2);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .budget-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.5s ease;
+  }
+
+  /* ── Timeline sparkline ── */
+  .sparkline-row {
+    display: flex;
+    gap: 3px;
+    align-items: flex-end;
+    height: 40px;
+    margin-top: 8px;
+  }
+
+  .spark-bar {
+    flex: 1;
+    border-radius: 2px 2px 0 0;
+    min-height: 4px;
+    transition: all 0.3s;
+    cursor: pointer;
+  }
+
+  .spark-bar:hover { opacity: 0.8; }
+
+  /* ── Resolve form ── */
+  .resolve-form { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .resolve-form.visible { display: block; }
+
+  /* ── Empty state ── */
+  .empty {
+    text-align: center;
+    padding: 48px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed;
+    bottom: 24px; right: 24px;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    padding: 12px 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-bright);
+    z-index: 300;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.25s;
+    max-width: 340px;
+  }
+
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.success { border-left: 3px solid var(--ok); }
+  #toast.error { border-left: 3px solid var(--sev1); }
+
+  .incident-title-cell { max-width: 260px; }
+  .incident-title-text { color: var(--text-bright); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .incident-service { color: var(--text-dim); font-size: 11px; font-family: var(--mono); }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    aside { display: none; }
+    .metrics-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    SRE / INCIDENT COMMAND
+  </div>
+  <div class="header-right">
+    <span class="clock" id="clock">--:--:-- UTC</span>
+    <button class="btn" onclick="openNewIncidentModal()">+ NEW INCIDENT</button>
+    <button class="btn btn-accent" onclick="openSimulateModal()">⚡ SIMULATE ALERT</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="nav-section">
+      <div class="nav-label">Views</div>
+      <div class="nav-item active" onclick="showTab('overview')">Overview</div>
+      <div class="nav-item" onclick="showTab('incidents')">All Incidents</div>
+      <div class="nav-item" onclick="showTab('alerts')">Alert Rules</div>
+      <div class="nav-item" onclick="showTab('metrics')">SRE Metrics</div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Active</div>
+      <div class="nav-item" id="sidebar-open">
+        Open
+        <span class="nav-badge badge-red" id="count-open">0</span>
+      </div>
+      <div class="nav-item" id="sidebar-investigating">
+        Investigating
+        <span class="nav-badge badge-orange" id="count-investigating">0</span>
+      </div>
+      <div class="nav-item" id="sidebar-resolved">
+        Resolved
+        <span class="nav-badge badge-green" id="count-resolved">0</span>
+      </div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">By Severity</div>
+      <div class="nav-item">SEV1 — Critical <span class="nav-badge badge-red" id="count-sev1">0</span></div>
+      <div class="nav-item">SEV2 — High <span class="nav-badge badge-orange" id="count-sev2">0</span></div>
+      <div class="nav-item">SEV3 — Medium <span class="nav-badge badge-dim" id="count-sev3">0</span></div>
+    </div>
+  </aside>
+
+  <main>
+    <!-- OVERVIEW TAB -->
+    <div class="tab-content active" id="tab-overview">
+      <div class="tabs">
+        <div class="tab active" onclick="showTab('overview')">OVERVIEW</div>
+        <div class="tab" onclick="showTab('incidents')">INCIDENTS</div>
+        <div class="tab" onclick="showTab('alerts')">ALERT RULES</div>
+        <div class="tab" onclick="showTab('metrics')">SRE METRICS</div>
+      </div>
+
+      <div class="metrics-grid" id="metrics-grid">
+        <div class="metric-card sev1">
+          <div class="metric-label">MTTR</div>
+          <div class="metric-value" id="m-mttr">—</div>
+          <div class="metric-unit">minutes avg</div>
+          <div class="metric-sub">Mean Time to Resolve</div>
+        </div>
+        <div class="metric-card sev2">
+          <div class="metric-label">MTTD</div>
+          <div class="metric-value" id="m-mttd">—</div>
+          <div class="metric-unit">minutes avg</div>
+          <div class="metric-sub">Mean Time to Detect</div>
+        </div>
+        <div class="metric-card ok">
+          <div class="metric-label">ERROR BUDGET</div>
+          <div class="metric-value" id="m-budget">—</div>
+          <div class="metric-unit">% remaining</div>
+          <div class="budget-bar-wrap">
+            <div class="budget-bar-fill" id="budget-bar" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="metric-card blue">
+          <div class="metric-label">TOTAL INCIDENTS</div>
+          <div class="metric-value" id="m-total">—</div>
+          <div class="metric-unit">this period</div>
+          <div class="metric-sub" id="m-open-count">— open</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">ACTIVE INCIDENTS</span>
+          <button class="btn" onclick="refreshData()">↺ REFRESH</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>SEVERITY</th>
+              <th>TITLE / SERVICE</th>
+              <th>STATUS</th>
+              <th>DETECTED</th>
+              <th>DURATION</th>
+              <th>ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody id="active-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">RECENT INCIDENTS (7 DAYS)</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>SEVERITY</th>
+              <th>TITLE / SERVICE</th>
+              <th>STATUS</th>
+              <th>DETECTED</th>
+              <th>MTTR</th>
+              <th>ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody id="recent-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- INCIDENTS TAB -->
+    <div class="tab-content" id="tab-incidents">
+      <div class="tabs">
+        <div class="tab" onclick="showTab('overview')">OVERVIEW</div>
+        <div class="tab active" onclick="showTab('incidents')">INCIDENTS</div>
+        <div class="tab" onclick="showTab('alerts')">ALERT RULES</div>
+        <div class="tab" onclick="showTab('metrics')">SRE METRICS</div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">ALL INCIDENTS</span>
+          <div style="display:flex;gap:8px;">
+            <select id="filter-status" onchange="renderTables()" style="width:140px;font-size:11px;padding:4px 8px;">
+              <option value="">All statuses</option>
+              <option value="open">Open</option>
+              <option value="investigating">Investigating</option>
+              <option value="resolved">Resolved</option>
+            </select>
+            <select id="filter-sev" onchange="renderTables()" style="width:120px;font-size:11px;padding:4px 8px;">
+              <option value="">All severities</option>
+              <option value="SEV1">SEV1</option>
+              <option value="SEV2">SEV2</option>
+              <option value="SEV3">SEV3</option>
+            </select>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th><th>SEV</th><th>TITLE / SERVICE</th>
+              <th>STATUS</th><th>DETECTED</th><th>MTTR</th><th>ACTIONS</th>
+            </tr>
+          </thead>
+          <tbody id="all-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ALERTS TAB -->
+    <div class="tab-content" id="tab-alerts">
+      <div class="tabs">
+        <div class="tab" onclick="showTab('overview')">OVERVIEW</div>
+        <div class="tab" onclick="showTab('incidents')">INCIDENTS</div>
+        <div class="tab active" onclick="showTab('alerts')">ALERT RULES</div>
+        <div class="tab" onclick="showTab('metrics')">SRE METRICS</div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <span class="panel-title">PROMETHEUS ALERT RULES</span>
+          <span class="dim mono" style="font-size:11px;">6 rules loaded</span>
+        </div>
+        <div class="panel-body">
+          <div class="rule-row" style="font-family:var(--mono);font-size:10px;color:var(--text-dim);font-weight:600;letter-spacing:0.1em;padding-bottom:8px;">
+            <span>RULE NAME</span><span>EXPRESSION</span><span>FOR</span><span>SEV</span>
+          </div>
+          <div id="alert-rules-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- METRICS TAB -->
+    <div class="tab-content" id="tab-metrics">
+      <div class="tabs">
+        <div class="tab" onclick="showTab('overview')">OVERVIEW</div>
+        <div class="tab" onclick="showTab('incidents')">INCIDENTS</div>
+        <div class="tab" onclick="showTab('alerts')">ALERT RULES</div>
+        <div class="tab active" onclick="showTab('metrics')">SRE METRICS</div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-card sev1">
+          <div class="metric-label">MTTR</div>
+          <div class="metric-value" id="m2-mttr">—</div>
+          <div class="metric-unit">minutes</div>
+        </div>
+        <div class="metric-card sev2">
+          <div class="metric-label">MTTD</div>
+          <div class="metric-value" id="m2-mttd">—</div>
+          <div class="metric-unit">minutes</div>
+        </div>
+        <div class="metric-card blue">
+          <div class="metric-label">MTTA</div>
+          <div class="metric-value" id="m2-mtta">—</div>
+          <div class="metric-unit">minutes</div>
+        </div>
+        <div class="metric-card ok">
+          <div class="metric-label">SLO BUDGET</div>
+          <div class="metric-value" id="m2-budget">—</div>
+          <div class="metric-unit">min remaining</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">INCIDENT VOLUME — LAST 6 INCIDENTS</span></div>
+        <div class="panel-body">
+          <div class="sparkline-row" id="sparkline"></div>
+          <div style="margin-top:8px;font-family:var(--mono);font-size:10px;color:var(--text-dim);">
+            Bar height = MTTR minutes. Colour = severity.
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">SRE DEFINITIONS</span></div>
+        <div class="panel-body">
+          <div style="display:grid;gap:12px;">
+            <div><span style="color:var(--sev1);font-family:var(--mono);font-weight:600;">MTTR</span> — Mean Time To Resolve: avg minutes from detection to resolution. Target: &lt;30 min SEV1.</div>
+            <div><span style="color:var(--sev2);font-family:var(--mono);font-weight:600;">MTTD</span> — Mean Time To Detect: avg minutes from incident start to alert firing. Target: &lt;5 min.</div>
+            <div><span style="color:var(--blue);font-family:var(--mono);font-weight:600;">MTTA</span> — Mean Time To Acknowledge: avg minutes from alert to engineer acknowledgement. Target: &lt;10 min.</div>
+            <div><span style="color:var(--ok);font-family:var(--mono);font-weight:600;">ERROR BUDGET</span> — SLO = 99.9% uptime = 43.8 min/month allowed downtime. Remaining budget shown in real-time.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Incident Detail Modal -->
+<div class="modal-backdrop" id="detail-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="detail-title">Incident Detail</span>
+      <button class="modal-close" onclick="closeModal('detail-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="detail-content"></div>
+
+      <div class="resolve-form" id="resolve-form">
+        <label>Root Cause (for post-mortem)</label>
+        <textarea id="root-cause-input" placeholder="Describe the root cause..."></textarea>
+        <div style="margin-top:10px;display:flex;gap:8px;">
+          <button class="btn btn-accent" onclick="resolveIncident()">MARK RESOLVED</button>
+          <button class="btn" onclick="document.getElementById('resolve-form').classList.remove('visible')">CANCEL</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Runbook Modal -->
+<div class="modal-backdrop" id="runbook-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="runbook-title">Runbook</span>
+      <button class="modal-close" onclick="closeModal('runbook-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="runbook-content" id="runbook-content"></div>
+    </div>
+  </div>
+</div>
+
+<!-- New Incident Modal -->
+<div class="modal-backdrop" id="new-incident-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Create Incident</span>
+      <button class="modal-close" onclick="closeModal('new-incident-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div>
+          <label>Title</label>
+          <input type="text" id="new-title" placeholder="Brief description of the issue">
+        </div>
+        <div class="form-row">
+          <div>
+            <label>Severity</label>
+            <select id="new-sev">
+              <option value="SEV1">SEV1 — Critical</option>
+              <option value="SEV2" selected>SEV2 — High</option>
+              <option value="SEV3">SEV3 — Medium</option>
+            </select>
+          </div>
+          <div>
+            <label>Service</label>
+            <input type="text" id="new-service" placeholder="e.g. api-gateway">
+          </div>
+        </div>
+        <div>
+          <label>Description</label>
+          <textarea id="new-desc" placeholder="What is the user impact? What symptoms are you seeing?"></textarea>
+        </div>
+        <div>
+          <button class="btn btn-accent" onclick="createIncident()" style="width:100%">CREATE INCIDENT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Simulate Alert Modal -->
+<div class="modal-backdrop" id="simulate-modal">
+  <div class="modal" style="width:480px;">
+    <div class="modal-header">
+      <span class="modal-title">⚡ Simulate Prometheus Alert</span>
+      <button class="modal-close" onclick="closeModal('simulate-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px;color:var(--text);margin-bottom:16px;">
+        Fire a mock alert as if it came from Prometheus Alertmanager. An incident will be automatically created.
+      </p>
+      <label>Alert Rule</label>
+      <select id="sim-rule" style="margin-bottom:16px;">
+        <option value="HighErrorRate">HighErrorRate — SEV1</option>
+        <option value="HighAPILatency">HighAPILatency — SEV2</option>
+        <option value="KubePodCrashLooping">KubePodCrashLooping — SEV2</option>
+        <option value="DBConnectionPoolExhausted">DBConnectionPoolExhausted — SEV1</option>
+        <option value="NodeMemoryHigh">NodeMemoryHigh — SEV3</option>
+        <option value="DiskIOSaturation">DiskIOSaturation — SEV2</option>
+      </select>
+      <button class="btn btn-accent" onclick="simulateAlert()" style="width:100%">⚡ FIRE ALERT</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+let incidents = [];
+let metrics = {};
+let currentIncidentId = null;
+
+// ── Utilities ──────────────────────────────────────────────────────────────
+
+function timeAgo(iso) {
+  if (!iso) return '—';
+  const diff = Math.abs((Date.now() - new Date(iso).getTime()) / 1000);
+  if (diff < 60) return `${Math.floor(diff)}s ago`;
+  if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
+  return `${Math.floor(diff/86400)}d ago`;
+}
+
+function minutesBetween(a, b) {
+  if (!a || !b) return null;
+  return Math.round((new Date(b) - new Date(a)) / 60000);
+}
+
+function formatMttr(i) {
+  if (!i.resolved_at || !i.detected_at) return '—';
+  const m = minutesBetween(i.detected_at, i.resolved_at);
+  return m !== null ? `${m}m` : '—';
+}
+
+function duration(i) {
+  const end = i.resolved_at ? new Date(i.resolved_at) : new Date();
+  const diff = Math.abs(Math.round((end - new Date(i.detected_at)) / 60000));
+  return `${diff}m`;
+}
+
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `show ${type}`;
+  setTimeout(() => t.className = '', 3000);
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+function openNewIncidentModal() {
+  document.getElementById('new-incident-modal').classList.add('open');
+}
+
+function openSimulateModal() {
+  document.getElementById('simulate-modal').classList.add('open');
+}
+
+// ── Data fetching ──────────────────────────────────────────────────────────
+
+async function fetchData() {
+  const [inc, met] = await Promise.all([
+    fetch('/api/incidents').then(r=>r.json()),
+    fetch('/api/metrics').then(r=>r.json()),
+  ]);
+  incidents = inc;
+  metrics = met;
+  updateMetrics();
+  renderTables();
+  updateSidebar();
+}
+
+async function fetchAlertRules() {
+  const rules = await fetch('/api/alert-rules').then(r=>r.json());
+  const el = document.getElementById('alert-rules-list');
+  el.innerHTML = rules.map(r => `
+    <div class="rule-row">
+      <span class="rule-name">${r.name}</span>
+      <span class="rule-expr" title="${r.expr}">${r.expr}</span>
+      <span class="mono dim" style="font-size:11px;">${r.for}</span>
+      <span class="sev-badge sev-${r.severity}">${r.severity}</span>
+    </div>
+  `).join('');
+}
+
+function refreshData() { fetchData(); showToast('Data refreshed'); }
+
+// ── Metrics ────────────────────────────────────────────────────────────────
+
+function updateMetrics() {
+  const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+  set('m-mttr', metrics.mttr_minutes ?? '—');
+  set('m-mttd', metrics.mttd_minutes ?? '—');
+  set('m-budget', metrics.error_budget_remaining_pct ?? '—');
+  set('m-total', metrics.total_incidents ?? '—');
+  set('m-open-count', `${metrics.open_incidents ?? 0} open · ${metrics.active_incidents ?? 0} investigating`);
+  set('m2-mttr', metrics.mttr_minutes ?? '—');
+  set('m2-mttd', metrics.mttd_minutes ?? '—');
+  set('m2-mtta', metrics.mtta_minutes ?? '—');
+  set('m2-budget', metrics.error_budget_remaining_minutes ?? '—');
+
+  const bar = document.getElementById('budget-bar');
+  if (bar) {
+    const pct = metrics.error_budget_remaining_pct ?? 0;
+    bar.style.width = `${pct}%`;
+    bar.style.background = pct > 50 ? 'var(--ok)' : pct > 20 ? 'var(--sev2)' : 'var(--sev1)';
+  }
+
+  // Sparkline
+  const spark = document.getElementById('sparkline');
+  if (spark) {
+    const resolved = incidents.filter(i => i.status === 'resolved' && i.resolved_at).slice(0, 6);
+    const maxMttr = Math.max(...resolved.map(i => minutesBetween(i.detected_at, i.resolved_at) || 0), 1);
+    spark.innerHTML = resolved.map(i => {
+      const m = minutesBetween(i.detected_at, i.resolved_at) || 0;
+      const h = Math.max(8, Math.round((m / maxMttr) * 100));
+      const col = i.severity === 'SEV1' ? 'var(--sev1)' : i.severity === 'SEV2' ? 'var(--sev2)' : 'var(--sev3)';
+      return `<div class="spark-bar" style="height:${h}%;background:${col};opacity:0.7;" title="${i.title} — ${m}m MTTR"></div>`;
+    }).join('');
+  }
+}
+
+function updateSidebar() {
+  document.getElementById('count-open').textContent = metrics.open_incidents ?? 0;
+  document.getElementById('count-investigating').textContent = metrics.active_incidents ?? 0;
+  document.getElementById('count-resolved').textContent = metrics.resolved_incidents ?? 0;
+  const s = metrics.severity_breakdown || {};
+  document.getElementById('count-sev1').textContent = s.SEV1 ?? 0;
+  document.getElementById('count-sev2').textContent = s.SEV2 ?? 0;
+  document.getElementById('count-sev3').textContent = s.SEV3 ?? 0;
+}
+
+// ── Tables ─────────────────────────────────────────────────────────────────
+
+function incidentRow(i, showMttr=false) {
+  const acted = showMttr ? `<td class="mono">${formatMttr(i)}</td>` : `<td class="mono">${duration(i)}</td>`;
+  return `
+    <tr onclick="openDetail('${i.id}')">
+      <td class="mono dim">#${i.id}</td>
+      <td><span class="sev-badge sev-${i.severity}">${i.severity}</span></td>
+      <td class="incident-title-cell">
+        <div class="incident-title-text">${i.title}</div>
+        <div class="incident-service">${i.service}</div>
+      </td>
+      <td>
+        <span class="status-badge status-${i.status}">
+          <span class="status-dot"></span>${i.status}
+        </span>
+      </td>
+      <td class="mono dim" style="font-size:11px;">${timeAgo(i.detected_at)}</td>
+      ${acted}
+      <td onclick="event.stopPropagation()">
+        ${i.status !== 'resolved' ? `
+          <button class="btn" style="font-size:10px;padding:4px 8px;" onclick="event.stopPropagation();quickAck('${i.id}')">ACK</button>
+        ` : ''}
+        <button class="btn" style="font-size:10px;padding:4px 8px;" onclick="event.stopPropagation();openRunbook('${i.id}')">RUNBOOK</button>
+      </td>
+    </tr>
+  `;
+}
+
+function renderTables() {
+  const statusFilter = document.getElementById('filter-status')?.value || '';
+  const sevFilter = document.getElementById('filter-sev')?.value || '';
+
+  const active = incidents.filter(i => i.status !== 'resolved');
+  const recent = incidents.filter(i => i.status === 'resolved');
+  const all = incidents.filter(i =>
+    (!statusFilter || i.status === statusFilter) &&
+    (!sevFilter || i.severity === sevFilter)
+  );
+
+  const tbody = id => document.getElementById(id);
+
+  if (tbody('active-tbody')) {
+    tbody('active-tbody').innerHTML = active.length
+      ? active.map(i => incidentRow(i, false)).join('')
+      : `<tr><td colspan="7"><div class="empty">✓ No active incidents</div></td></tr>`;
+  }
+
+  if (tbody('recent-tbody')) {
+    tbody('recent-tbody').innerHTML = recent.length
+      ? recent.slice(0, 5).map(i => incidentRow(i, true)).join('')
+      : `<tr><td colspan="7"><div class="empty">No resolved incidents yet</div></td></tr>`;
+  }
+
+  if (tbody('all-tbody')) {
+    tbody('all-tbody').innerHTML = all.length
+      ? all.map(i => incidentRow(i, true)).join('')
+      : `<tr><td colspan="7"><div class="empty">No incidents match filter</div></td></tr>`;
+  }
+}
+
+// ── Detail modal ───────────────────────────────────────────────────────────
+
+function openDetail(id) {
+  currentIncidentId = id;
+  const i = incidents.find(x => x.id === id);
+  if (!i) return;
+
+  document.getElementById('detail-title').textContent = `#${i.id} — ${i.title}`;
+  document.getElementById('resolve-form').classList.remove('visible');
+
+  document.getElementById('detail-content').innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+      <div><label>Severity</label><div style="margin-top:4px;"><span class="sev-badge sev-${i.severity}">${i.severity}</span></div></div>
+      <div><label>Status</label><div style="margin-top:4px;"><span class="status-badge status-${i.status}"><span class="status-dot"></span>${i.status}</span></div></div>
+      <div><label>Service</label><div class="mono" style="margin-top:4px;color:var(--text-bright);">${i.service}</div></div>
+      <div><label>Alert</label><div class="mono" style="margin-top:4px;color:var(--blue);font-size:12px;">${i.alert_name}</div></div>
+      <div><label>Detected</label><div class="mono" style="margin-top:4px;font-size:11px;">${timeAgo(i.detected_at)}</div></div>
+      <div><label>MTTR</label><div class="mono" style="margin-top:4px;">${formatMttr(i)}</div></div>
+    </div>
+    <div style="margin-bottom:12px;">
+      <label>Description</label>
+      <div style="margin-top:6px;padding:10px;background:var(--surface2);border-radius:3px;font-size:13px;">${i.description || '—'}</div>
+    </div>
+    ${i.root_cause ? `
+      <div style="margin-bottom:12px;">
+        <label>Root Cause</label>
+        <div style="margin-top:6px;padding:10px;background:var(--ok-bg);border:1px solid #034;border-radius:3px;font-size:13px;color:var(--ok);">${i.root_cause}</div>
+      </div>
+    ` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      ${i.status === 'open' ? `<button class="btn" onclick="ackIncident('${i.id}')">ACKNOWLEDGE</button>` : ''}
+      ${i.status !== 'resolved' ? `<button class="btn btn-danger" onclick="showResolveForm()">RESOLVE INCIDENT</button>` : ''}
+      <button class="btn" onclick="openRunbook('${i.id}')">VIEW RUNBOOK</button>
+    </div>
+  `;
+
+  document.getElementById('detail-modal').classList.add('open');
+}
+
+function showResolveForm() {
+  document.getElementById('resolve-form').classList.add('visible');
+}
+
+async function ackIncident(id) {
+  await fetch(`/api/incidents/${id}/acknowledge`, { method: 'POST' });
+  await fetchData();
+  closeModal('detail-modal');
+  showToast('Incident acknowledged');
+}
+
+async function quickAck(id) {
+  await fetch(`/api/incidents/${id}/acknowledge`, { method: 'POST' });
+  await fetchData();
+  showToast('Incident acknowledged');
+}
+
+async function resolveIncident() {
+  const rc = document.getElementById('root-cause-input').value;
+  await fetch(`/api/incidents/${currentIncidentId}/resolve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ root_cause: rc }),
+  });
+  await fetchData();
+  closeModal('detail-modal');
+  showToast('Incident resolved ✓');
+}
+
+// ── Runbook ────────────────────────────────────────────────────────────────
+
+async function openRunbook(id) {
+  const data = await fetch(`/api/incidents/${id}/runbook`).then(r => r.json());
+  document.getElementById('runbook-title').textContent = `Runbook — ${data.alert_name}`;
+  document.getElementById('runbook-content').innerHTML = renderMarkdown(data.runbook);
+  document.getElementById('runbook-modal').classList.add('open');
+}
+
+function renderMarkdown(md) {
+  return md
+    .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/```([\s\S]*?)```/g, '<pre>$1</pre>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>');
+}
+
+// ── Create / Simulate ──────────────────────────────────────────────────────
+
+async function createIncident() {
+  const title = document.getElementById('new-title').value.trim();
+  if (!title) { showToast('Title is required', 'error'); return; }
+  await fetch('/api/incidents', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title,
+      severity: document.getElementById('new-sev').value,
+      service: document.getElementById('new-service').value || 'unknown',
+      description: document.getElementById('new-desc').value,
+    }),
+  });
+  await fetchData();
+  closeModal('new-incident-modal');
+  document.getElementById('new-title').value = '';
+  document.getElementById('new-desc').value = '';
+  showToast('Incident created');
+}
+
+async function simulateAlert() {
+  const rule = document.getElementById('sim-rule').value;
+  const res = await fetch('/api/simulate-alert', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rule_name: rule }),
+  });
+  const data = await res.json();
+  await fetchData();
+  closeModal('simulate-modal');
+  showToast(`⚡ Alert fired: ${rule} → incident #${data.incident?.id}`);
+}
+
+// ── Tabs ───────────────────────────────────────────────────────────────────
+
+function showTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.getElementById(`tab-${name}`).classList.add('active');
+  if (name === 'alerts') fetchAlertRules();
+}
+
+// ── Clock ──────────────────────────────────────────────────────────────────
+
+function updateClock() {
+  document.getElementById('clock').textContent =
+    new Date().toUTCString().slice(17, 25) + ' UTC';
+}
+
+// ── Boot ───────────────────────────────────────────────────────────────────
+
+updateClock();
+setInterval(updateClock, 1000);
+fetchData();
+setInterval(fetchData, 30000);
+
+// Close modals on backdrop click
+document.querySelectorAll('.modal-backdrop').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
+});
+</script>
+</body>
+</html>
